@@ -1,0 +1,27 @@
+# 데이터 레포(public-job-rate-data)용 감시 워크플로 — 이 파일은 그 레포의 .github/workflows/watch.yml 로 복사한다.
+# NAS 러너가 꺼져도 동작하도록 GitHub 호스트 러너(ubuntu-latest)에서 돈다. self-hosted 금지.
+# 게시본 index.json 의 generated_at 이 36시간을 넘으면 실패 → GitHub 가 저장소 관리자에게 실패 알림 메일.
+name: snapshot-freshness-watch
+
+on:
+  schedule:
+    - cron: "40 */6 * * *"   # 6시간마다(UTC)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: index.json 신선도(36시간)
+        env:
+          PRIMARY_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/index.json
+          FALLBACK_URL: https://cdn.jsdelivr.net/gh/${{ github.repository }}@main/index.json
+        run: python3 tools/watch.py --url "$PRIMARY_URL" --url "$FALLBACK_URL" --max-age-hours 36
